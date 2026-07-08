@@ -1,0 +1,22 @@
+# Simplified educational HBM3-like configuration.
+# It emphasizes many pseudo-channels and high aggregate bandwidth, not exact
+# vendor-specific HBM3 timing or capacity.
+name: HBM3-like educational
+description: More channels, pseudo-channels, bank parallelism, and wider aggregate interface.
+channels: 8
+pseudo_channels_per_channel: 2
+banks_per_pseudo_channel: 16
+rows_per_bank: 2048
+columns_per_row: 128
+burst_size_bytes: 64
+bus_width_bytes: 16
+cycle_time_ns: 0.5
+address_mapping: channel_bank_row_column
+scheduler: fr_fcfs
+t_rcd: 12
+t_cl: 12
+t_rp: 12
+t_ras: 28
+t_burst: 2
+t_refi: 7800
+t_rfc: 220

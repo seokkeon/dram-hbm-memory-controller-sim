@@ -1,0 +1,22 @@
+# Simplified educational DDR5-like configuration.
+# These values are not official JEDEC timings; they are chosen to make memory
+# behavior visible in a compact portfolio simulator.
+name: DDR5-like educational
+description: Fewer channels, narrower interface, and standard bank-level parallelism.
+channels: 2
+pseudo_channels_per_channel: 1
+banks_per_pseudo_channel: 16
+rows_per_bank: 2048
+columns_per_row: 128
+burst_size_bytes: 64
+bus_width_bytes: 8
+cycle_time_ns: 0.625
+address_mapping: row_bank_column
+scheduler: fr_fcfs
+t_rcd: 14
+t_cl: 14
+t_rp: 14
+t_ras: 32
+t_burst: 4
+t_refi: 7800
+t_rfc: 260
