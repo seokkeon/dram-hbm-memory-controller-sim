@@ -1,15 +1,11 @@
 """Command-line interface for the DRAM/HBM simulator."""
-
 from __future__ import annotations
-
 import argparse
 from pathlib import Path
-
 from dram_hbm_sim.config import load_config
 from dram_hbm_sim.metrics import export_metrics_csv
 from dram_hbm_sim.simulator import Simulator
 from dram_hbm_sim.trace import SUPPORTED_PATTERNS, generate_trace
-
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
@@ -32,7 +28,7 @@ def main(argv: list[str] | None = None) -> int:
     run_parser.add_argument("--output", default=None, help="CSV output path")
     run_parser.add_argument("--no-export", action="store_true", help="skip CSV export")
     run_parser.set_defaults(func=_run_command)
-
+    
     compare_parser = subparsers.add_parser(
         "compare",
         help="compare DDR5-like and HBM3-like configs on common patterns",
@@ -53,7 +49,6 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     return args.func(args)
-
 
 def _run_command(args: argparse.Namespace) -> int:
     config = load_config(args.config)
@@ -84,7 +79,6 @@ def _run_command(args: argparse.Namespace) -> int:
         print(f"CSV written to {output}")
     return 0
 
-
 def _compare_command(args: argparse.Namespace) -> int:
     config_paths = [Path(args.ddr5_config), Path(args.hbm3_config)]
     rows: list[dict[str, str | int | float]] = []
@@ -109,11 +103,9 @@ def _compare_command(args: argparse.Namespace) -> int:
     print(f"CSV written to {output}")
     return 0
 
-
 def _default_run_output(config_name: str, pattern: str) -> Path:
     safe_name = config_name.lower().replace(" ", "_").replace("/", "_")
     return Path("results") / f"{safe_name}_{pattern}.csv"
-
 
 def _print_compare_table(rows: list[dict[str, str | int | float]]) -> None:
     headers = [
@@ -148,7 +140,6 @@ def _print_compare_table(rows: list[dict[str, str | int | float]]) -> None:
     print("  ".join("-" * width for width in widths))
     for row in formatted_rows:
         print("  ".join(value.ljust(widths[index]) for index, value in enumerate(row)))
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
