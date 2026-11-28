@@ -185,14 +185,6 @@ dram-hbm-memory-controller-sim/
 `-- results/
 ```
 
-## Interview Talking Points
-
-- Row-buffer hits are similar to exploiting locality: the expensive activation has already happened.
-- Bank conflicts occur when independent-looking requests map to the same bank and serialize.
-- FR-FCFS improves latency by serving ready row hits before older row misses, but a production controller also needs fairness.
-- HBM increases bandwidth through many narrow, parallel channels and pseudo-channels rather than a single very wide monolithic channel.
-- Refresh is mandatory for DRAM retention and creates periodic availability loss.
-- Address mapping can trade off row locality against channel/bank parallelism.
 
 ## Future Improvements
 
