@@ -1,11 +1,8 @@
 """Address mapping from byte addresses to DRAM/HBM organization fields."""
 
 from __future__ import annotations
-
 from dataclasses import dataclass
-
 from dram_hbm_sim.config import MemoryConfig
-
 
 @dataclass(frozen=True)
 class AddressComponents:
@@ -19,17 +16,14 @@ class AddressComponents:
     def bank_key(self) -> tuple[int, int, int]:
         return (self.channel, self.pseudo_channel, self.bank)
 
-
 class AddressMapper:
     """Map byte addresses into channel/pseudo-channel/bank/row/column fields."""
-
     def __init__(self, config: MemoryConfig) -> None:
         self.config = config
-
+        
     def map(self, byte_address: int) -> AddressComponents:
         if byte_address < 0:
             raise ValueError("byte_address must be >= 0")
-
         line = byte_address // self.config.burst_size_bytes
         if self.config.address_mapping == "row_bank_column":
             return self._map_row_bank_column(line)
@@ -39,11 +33,9 @@ class AddressMapper:
 
     def _map_row_bank_column(self, line: int) -> AddressComponents:
         """Column bits are lowest, then bank/pseudo/channel, then row.
-
         This pattern is row-buffer friendly for sequential traffic because
         adjacent bursts stay in the same row until the column field rolls over.
         """
-
         column = line % self.config.columns_per_row
         line //= self.config.columns_per_row
 
@@ -66,7 +58,6 @@ class AddressMapper:
 
     def _map_channel_bank_row_column(self, line: int) -> AddressComponents:
         """Interleave adjacent bursts across channels and banks first.
-
         This exposes more parallelism for streaming access, similar to why HBM
         systems can keep many pseudo-channels busy at once.
         """
@@ -100,7 +91,6 @@ class AddressMapper:
         column: int = 0,
     ) -> int:
         """Return a byte address that maps to the requested fields."""
-
         self._validate_components(channel, pseudo_channel, bank, row, column)
         if self.config.address_mapping == "row_bank_column":
             line = (
