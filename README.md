@@ -2,6 +2,22 @@
 
 Built a simplified memory controller simulator to study DRAM and HBM-style memory behavior, including banks, rows, columns, row-buffer hits and misses, read/write latency, refresh timing, and bandwidth calculation. Used the project to analyze how memory organization and access patterns affect performance in high-bandwidth memory systems.
 
+
+## Open the interactive explorer
+
+From the repository root, use Python 3.10 or later:
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+python examples/build_explorer.py
+```
+
+The last command runs both policies on six workloads for each memory profile and opens `results/explorer.html` in your browser. Start with DDR5-like and Random. Compare FIFO and FR-FCFS, then switch the policy in **Trace a request** to see how long the same request waited and spent in service. All displayed results come from the Python simulator.
+
+The generated HTML works offline and can be shared as a single file. To build a different trace without opening the browser, run `python examples/build_explorer.py --requests 128 --seed 3 --no-open`.
+
 ## Overview
 
 `dram-hbm-memory-controller-sim` is a portfolio-quality Python project that models how memory organization and access patterns affect latency, row-buffer hit rate, refresh overhead, bank conflicts, and effective bandwidth.

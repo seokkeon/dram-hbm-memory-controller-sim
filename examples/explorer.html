@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Memory Controller Lab</title>
+<style>
+:root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#14292c;background:#f4f5ef;--line:#c8d3ca;--teal:#006d63;--orange:#a7461f}
+*{box-sizing:border-box}body{margin:0}header{background:#133b3a;color:white;padding:18px max(5vw,20px);display:flex;align-items:center;gap:12px;font-weight:650}header i{display:inline-block;width:23px;height:23px;border:4px double #a8e6c9;box-shadow:inset 0 0 0 3px #133b3a;background:#a8e6c9}header small{margin-left:auto;color:#d0e5da}
+main{max-width:1160px;margin:auto;padding:32px 22px 60px}h1{font-size:clamp(34px,5vw,56px);letter-spacing:-.055em;margin:0}h2{margin:0;font-size:23px;letter-spacing:-.035em}p{line-height:1.55;color:#415955;margin:7px 0 18px}.config,.card{border:1px solid var(--line);border-radius:14px;background:#fff;padding:22px}.config{display:flex;flex-wrap:wrap;gap:20px;align-items:end;margin:24px 0 16px}.config label{flex:1 1 140px}label{display:grid;gap:6px;font-size:14px;font-weight:650}select,input,button{font:inherit;color:inherit;background:white;border:1px solid #a7bbb0;border-radius:7px;padding:9px 11px}button{cursor:pointer}button:disabled{opacity:.45;cursor:default}:focus-visible{outline:3px solid #2c8577;outline-offset:2px}.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}.metric{margin:16px 0}.metric strong{display:block;margin-bottom:6px}.barrow{display:grid;grid-template-columns:62px 1fr 78px;gap:10px;align-items:center;font-size:13px;margin:5px 0}.track{background:#edf2eb;height:13px;border-radius:3px;overflow:hidden}.fill{display:block;height:100%;background:var(--teal)}.fifo{background:var(--orange)}.barrow b{text-align:right;font-variant-numeric:tabular-nums}.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.controls input{width:82px}.controls button{min-width:38px}.locator{background:#edf4ed;border-radius:8px;padding:14px;margin:15px 0;font:14px/1.65 ui-monospace,monospace}.times{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.times div{border-top:3px solid var(--teal);padding-top:6px}.times b{display:block;font:600 22px ui-monospace,monospace}.times small{color:#415955}details{margin-top:16px;padding:16px 20px;border:1px solid var(--line);border-radius:10px;background:#fafbf6}summary{cursor:pointer;font-weight:650}details p:last-child{margin-bottom:0}#insight{color:#1d4840;background:#ebf4ed;border-left:3px solid var(--teal);padding:10px 14px;margin-bottom:0}#sample{font:13px ui-monospace,monospace;color:#415955}.note{font-size:14px}@media(max-width:780px){.grid{grid-template-columns:1fr}.config{gap:10px}main{padding:22px 14px}.card{padding:16px}}
+</style></head><body>
+<header><i aria-hidden="true"></i> Memory Controller Lab <small>DRAM / HBM</small></header>
+<main><h1>Scheduler explorer</h1><p>Choose a memory workload, compare two scheduling policies, then inspect the timing of a single request.</p>
+<section class="config" aria-label="Experiment settings"><label>Memory profile<select id="profile"><option value="ddr5">DDR5-like</option><option value="hbm3">HBM3-like</option></select></label>
+<label>Access pattern<select id="pattern"><option value="random">Random</option><option value="sequential">Sequential</option><option value="strided">Strided</option><option value="mixed">Mixed reads and writes</option><option value="row_friendly">Row-friendly</option><option value="row_hostile">Row-hostile</option></select></label><p id="sample"></p></section>
+<div class="grid"><section class="card"><h2>Compare schedulers</h2><p>Both policies process the same trace. Higher bandwidth and lower latency indicate better performance on this workload.</p><div id="charts"></div><p id="insight" aria-live="polite"></p></section>
+<section class="card"><h2>Trace a request</h2><p>Follow the same request under either policy to see when its bank serves it.</p><div class="controls"><label>Policy<select id="policy"><option value="fr_fcfs">FR-FCFS</option><option value="fifo">FIFO</option></select></label><label>Request ID<input id="index" type="number" value="0" min="0" step="1"></label><button id="prev" aria-label="Previous request">←</button><button id="next" aria-label="Next request">→</button></div>
+<div id="trace" aria-live="polite"></div></section></div>
+<details><summary>How do the scheduling rules work?</summary><p><b>FIFO</b> checks the oldest waiting request. If its bank is busy, the controller waits. <b>FR-FCFS</b> considers requests whose banks are ready, prioritizes open-row hits, and uses age to break ties.</p><p>A row hit reuses the row currently open in the target bank. A miss requires opening a row and can also require closing the previous one. This educational model issues at most one request per cycle.</p></details>
+</main><script id="data" type="application/json">__SIMULATION_DATA__</script>
+<script>
+"use strict";
+const model = JSON.parse(document.getElementById("data").textContent);
+const el = id => document.getElementById(id);
+const policies = [["fifo","FIFO"],["fr_fcfs","FR-FCFS"]];
+const metrics = [
+  ["effective_bandwidth_gb_s","Effective bandwidth · GB/s",2,1],
+  ["average_latency_cycles","Mean latency · cycles",1,1],
+  ["p95_latency_cycles","95th-percentile latency · cycles",1,1],
+  ["row_buffer_hit_rate","Row hits · % of requests",1,100]
+];
+function selected() { return model.experiments[el("profile").value][el("pattern").value]; }
+function drawComparison() {
+  const run = selected();
+  el("sample").textContent = model.count + " requests · seed " + model.seed;
+  el("charts").innerHTML = metrics.map(([key,label,precision,factor]) => {
+    const max = key === "row_buffer_hit_rate" ? 1 : Math.max(...policies.map(([id]) => run[id].metrics[key]), 0.000001);
+    const bars = policies.map(([id,name]) => {
+      const value = run[id].metrics[key];
+      return '<div class="barrow"><span>'+name+'</span><span class="track"><i class="fill '+id+'" style="width:'+100*value/max+'%"></i></span><b>'+(value*factor).toFixed(precision)+'</b></div>';
+    }).join("");
+    return '<div class="metric"><strong>'+label+'</strong>'+bars+'</div>';
+  }).join("");
+  const fifo = run.fifo.metrics.total_cycles, fr = run.fr_fcfs.metrics.total_cycles;
+  el("insight").textContent = "FIFO finishes in "+fifo.toLocaleString()+" cycles and FR-FCFS in "+fr.toLocaleString()+" cycles. "+(fifo===fr ? "Both finish at the same time." : (fr<fifo?"FR-FCFS":"FIFO")+" finishes "+Math.abs(fifo-fr).toLocaleString()+" cycles earlier.");
+  drawRequest();
+}
+function drawRequest() {
+  const requests = selected()[el("policy").value].requests;
+  const i = Math.max(0,Math.min(requests.length-1,Math.trunc(Number(el("index").value)||0)));
+  el("index").value=i; el("index").max=requests.length-1;
+  el("prev").disabled=i===0; el("next").disabled=i===requests.length-1;
+  const r=requests[i], m=r.mapped;
+  const stamps=[["Arrival",r.arrival],["Service start",r.start],["Completion",r.end]].map(([label,n])=>'<div><small>'+label+'</small><b>'+n+'</b></div>').join("");
+  el("trace").innerHTML='<div class="locator"><b>'+r.operation+' '+r.address+'</b><br>Channel '+m.channel+' · Pseudo-channel '+m.pseudo_channel+'<br>Bank '+m.bank+' · Row '+m.row+' · Column '+m.column+'</div><h3>'+ (r.hit?'Row hit':'Row miss')+'</h3><p>'+(r.hit?'The target row was already open.':'The bank had to open the target row.')+'</p><div class="times">'+stamps+'</div><p class="note">All timestamps are simulated cycles.</p><p><b>'+ (r.end-r.arrival)+' cycles of latency</b> = '+(r.start-r.arrival)+' waiting + '+(r.end-r.start)+' in service.</p>';
+}
+for (const id of ["profile","pattern"]) el(id).onchange=drawComparison;
+for (const id of ["policy","index"]) el(id).onchange=drawRequest;
+el("prev").onclick=()=>{el("index").stepDown();drawRequest();};
+el("next").onclick=()=>{el("index").stepUp();drawRequest();};
+drawComparison();
+</script></body></html>
